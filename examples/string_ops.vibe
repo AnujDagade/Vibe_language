@@ -1,0 +1,21 @@
+class StringOps {
+    static void main(string[] args) {
+        string greeting = "Hello, Vibe Language!";
+        println("String: " + greeting);
+        println("Length: " + intToString(strlen(greeting)));
+
+        int i = 0;
+        println("Characters:");
+        while (i < 5) {
+            char c = charAt(greeting, i);
+            println("  [" + intToString(i) + "] = " + charToString(c));
+            i = i + 1;
+        }
+
+        string sub = substring(greeting, 7, 11);
+        println("Substring(7,11): " + sub);
+
+        string joined = concat("Self-", "Hosting");
+        println("Concat: " + joined);
+    }
+}

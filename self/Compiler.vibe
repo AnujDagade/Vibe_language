@@ -1,0 +1,1491 @@
+class Token {
+    int type;
+    string value;
+    int line;
+    int col;
+
+    Token(int type, string value, int line, int col) {
+        this.type = type;
+        this.value = value;
+        this.line = line;
+        this.col = col;
+    }
+}
+
+class Lexer {
+    string source;
+    int pos;
+    int length;
+    int line;
+    int col;
+
+    Lexer(string src) {
+        this.source = src;
+        this.pos = 0;
+        this.length = strlen(src);
+        this.line = 1;
+        this.col = 1;
+    }
+
+    char peek() {
+        if (this.pos >= this.length) {
+            return '\0';
+        }
+        return charAt(this.source, this.pos);
+    }
+
+    char peekNext() {
+        if (this.pos + 1 >= this.length) {
+            return '\0';
+        }
+        return charAt(this.source, this.pos + 1);
+    }
+
+    char advance() {
+        if (this.pos >= this.length) {
+            return '\0';
+        }
+        char c = charAt(this.source, this.pos);
+        this.pos = this.pos + 1;
+        if (c == '\n') {
+            this.line = this.line + 1;
+            this.col = 1;
+        } else {
+            this.col = this.col + 1;
+        }
+        return c;
+    }
+
+    void skipWhitespace() {
+        while (this.pos < this.length) {
+            char c = this.peek();
+            if (c == ' ' || c == '\t' || c == '\r' || c == '\n') {
+                this.advance();
+            } else {
+                if (c == '/' && this.peekNext() == '/') {
+                    this.advance();
+                    this.advance();
+                    while (this.peek() != '\0' && this.peek() != '\n') {
+                        this.advance();
+                    }
+                } else {
+                    if (c == '/' && this.peekNext() == '*') {
+                        this.advance();
+                        this.advance();
+                        while (this.peek() != '\0') {
+                            if (this.peek() == '*' && this.peekNext() == '/') {
+                                this.advance();
+                                this.advance();
+                                c = ' ';
+                            } else {
+                                this.advance();
+                            }
+                        }
+                    } else {
+                        return;
+                    }
+                }
+            }
+        }
+    }
+
+    bool isDigit(char c) {
+        return c >= '0' && c <= '9';
+    }
+
+    bool isAlpha(char c) {
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_';
+    }
+
+    int checkKeyword(string s) {
+        if (s == "class") return 4;
+        if (s == "static") return 5;
+        if (s == "new") return 6;
+        if (s == "this") return 7;
+        if (s == "if") return 8;
+        if (s == "else") return 9;
+        if (s == "while") return 10;
+        if (s == "return") return 11;
+        if (s == "int") return 12;
+        if (s == "bool") return 13;
+        if (s == "string") return 14;
+        if (s == "char") return 15;
+        if (s == "void") return 16;
+        if (s == "true") return 17;
+        if (s == "false") return 18;
+        if (s == "null") return 19;
+        return 44; // IDENT
+    }
+
+    Token nextToken() {
+        this.skipWhitespace();
+
+        int startLine = this.line;
+        int startCol = this.col;
+
+        if (this.pos >= this.length) {
+            return new Token(45, "", startLine, startCol); // EOF
+        }
+
+        char c = this.advance();
+
+        // Identifiers and Keywords
+        if (this.isAlpha(c)) {
+            int start = this.pos - 1;
+            while (this.isAlpha(this.peek()) || this.isDigit(this.peek())) {
+                this.advance();
+            }
+            string val = substring(this.source, start, this.pos);
+            int kwType = this.checkKeyword(val);
+            return new Token(kwType, val, startLine, startCol);
+        }
+
+        // Integer Literals
+        if (this.isDigit(c)) {
+            int start = this.pos - 1;
+            while (this.isDigit(this.peek())) {
+                this.advance();
+            }
+            string val = substring(this.source, start, this.pos);
+            return new Token(1, val, startLine, startCol); // INT_LIT
+        }
+
+        // String Literals
+        if (c == '"') {
+            string s = "";
+            while (this.peek() != '"' && this.peek() != '\0') {
+                char sc = this.advance();
+                if (sc == '\\') {
+                    char esc = this.advance();
+                    if (esc == 'n') s = s + "\n";
+                    else if (esc == 't') s = s + "\t";
+                    else if (esc == 'r') s = s + "\r";
+                    else if (esc == '\\') s = s + "\\";
+                    else if (esc == '"') s = s + "\"";
+                    else s = s + charToString(esc);
+                } else {
+                    s = s + charToString(sc);
+                }
+            }
+            if (this.peek() == '"') {
+                this.advance();
+            }
+            return new Token(2, s, startLine, startCol); // STRING_LIT
+        }
+
+        // Char Literals
+        if (c == '\'') {
+            char ch = this.advance();
+            if (ch == '\\') {
+                char esc = this.advance();
+                if (esc == 'n') ch = '\n';
+                else if (esc == 't') ch = '\t';
+                else if (esc == 'r') ch = '\r';
+                else if (esc == '\\') ch = '\\';
+                else if (esc == '\'') ch = '\'';
+                else if (esc == '0') ch = '\0';
+                else ch = esc;
+            }
+            if (this.peek() == '\'') {
+                this.advance();
+            }
+            return new Token(3, charToString(ch), startLine, startCol); // CHAR_LIT
+        }
+
+        // Symbols
+        if (c == '+') return new Token(20, "+", startLine, startCol);
+        if (c == '-') return new Token(21, "-", startLine, startCol);
+        if (c == '*') return new Token(22, "*", startLine, startCol);
+        if (c == '/') return new Token(23, "/", startLine, startCol);
+        if (c == '%') return new Token(24, "%", startLine, startCol);
+        if (c == '.') return new Token(35, ".", startLine, startCol);
+        if (c == '(') return new Token(36, "(", startLine, startCol);
+        if (c == ')') return new Token(37, ")", startLine, startCol);
+        if (c == '{') return new Token(38, "{", startLine, startCol);
+        if (c == '}') return new Token(39, "}", startLine, startCol);
+        if (c == '[') return new Token(40, "[", startLine, startCol);
+        if (c == ']') return new Token(41, "]", startLine, startCol);
+        if (c == ';') return new Token(42, ";", startLine, startCol);
+        if (c == ',') return new Token(43, ",", startLine, startCol);
+
+        if (c == '=') {
+            if (this.peek() == '=') {
+                this.advance();
+                return new Token(25, "==", startLine, startCol);
+            }
+            return new Token(34, "=", startLine, startCol);
+        }
+
+        if (c == '!') {
+            if (this.peek() == '=') {
+                this.advance();
+                return new Token(26, "!=", startLine, startCol);
+            }
+            return new Token(33, "!", startLine, startCol);
+        }
+
+        if (c == '<') {
+            if (this.peek() == '=') {
+                this.advance();
+                return new Token(29, "<=", startLine, startCol);
+            }
+            return new Token(27, "<", startLine, startCol);
+        }
+
+        if (c == '>') {
+            if (this.peek() == '=') {
+                this.advance();
+                return new Token(30, ">=", startLine, startCol);
+            }
+            return new Token(28, ">", startLine, startCol);
+        }
+
+        if (c == '&' && this.peek() == '&') {
+            this.advance();
+            return new Token(31, "&&", startLine, startCol);
+        }
+
+        if (c == '|' && this.peek() == '|') {
+            this.advance();
+            return new Token(32, "||", startLine, startCol);
+        }
+
+        return new Token(0, charToString(c), startLine, startCol);
+    }
+}
+
+class ASTNode {
+    int type;
+    string strVal;
+    int intVal;
+    string typeName;
+    int isArray;
+    int isStatic;
+    ASTNode[] children;
+    int childCount;
+    int line;
+
+    ASTNode(int type, int line) {
+        this.type = type;
+        this.line = line;
+        this.children = new ASTNode[128];
+        this.childCount = 0;
+        this.isArray = 0;
+        this.isStatic = 0;
+        this.intVal = 0;
+        this.strVal = "";
+        this.typeName = "";
+    }
+
+    void addChild(ASTNode child) {
+        if (child != null) {
+            this.children[this.childCount] = child;
+            this.childCount = this.childCount + 1;
+        }
+    }
+}
+
+class Parser {
+    Lexer lexer;
+    Token current;
+    Token previous;
+    int hadError;
+    string errorMsg;
+    string currentClass;
+
+    Parser(string src) {
+        this.lexer = new Lexer(src);
+        this.hadError = 0;
+        this.errorMsg = "";
+        this.currentClass = "";
+        this.advance();
+    }
+
+    void advance() {
+        this.previous = this.current;
+        this.current = this.lexer.nextToken();
+    }
+
+    bool check(int type) {
+        return this.current.type == type;
+    }
+
+    bool match(int type) {
+        if (this.check(type)) {
+            this.advance();
+            return true;
+        }
+        return false;
+    }
+
+    void expect(int type, string msg) {
+        if (this.check(type)) {
+            this.advance();
+            return;
+        }
+        if (this.hadError == 0) {
+            this.hadError = 1;
+            this.errorMsg = "[" + intToString(this.current.line) + "] Error: " + msg + " (got '" + this.current.value + "')";
+        }
+    }
+
+    bool isTypeToken(int type) {
+        return type == 12 || type == 13 || type == 14 || type == 15 || type == 16 || type == 44;
+    }
+
+    ASTNode parseType() {
+        int line = this.current.line;
+        string tname = this.current.value;
+        this.advance();
+
+        int isArr = 0;
+        while (this.match(40)) { // '['
+            this.expect(41, "Expected ']' after '['");
+            isArr = isArr + 1;
+        }
+
+        ASTNode node = new ASTNode(27, line); // TYPE
+        node.typeName = tname;
+        node.isArray = isArr;
+        return node;
+    }
+
+    ASTNode parseClass() {
+        int line = this.previous.line;
+        string name = this.current.value;
+        this.expect(44, "Expected class name");
+
+        ASTNode cls = new ASTNode(2, line); // CLASS_DECL
+        cls.strVal = name;
+
+        string oldClass = this.currentClass;
+        this.currentClass = name;
+
+        this.expect(38, "Expected '{' before class body"); // '{'
+
+        while (!this.check(39) && !this.check(45) && this.hadError == 0) { // '}', EOF
+            ASTNode member = this.parseMember();
+            if (member != null) {
+                cls.addChild(member);
+            }
+        }
+
+        this.expect(39, "Expected '}' after class body");
+        this.currentClass = oldClass;
+        return cls;
+    }
+
+    bool isNextLparen() {
+        int pos = this.lexer.pos;
+        int len = this.lexer.length;
+        while (pos < len && (charAt(this.lexer.source, pos) == ' ' || charAt(this.lexer.source, pos) == '\t')) {
+            pos = pos + 1;
+        }
+        if (pos < len && charAt(this.lexer.source, pos) == '(') return true;
+        return false;
+    }
+
+    ASTNode parseMember() {
+        int line = this.current.line;
+        int isStat = 0;
+        if (this.match(5)) { // static
+            isStat = 1;
+        }
+
+        // Check constructor: ClassName(...)
+        if (isStat == 0 && this.current.value == this.currentClass && this.isNextLparen()) {
+            this.advance(); // consume class name
+            this.expect(36, "Expected '(' after constructor name"); // '('
+            ASTNode ctor = new ASTNode(3, line); // METHOD_DECL
+            ctor.strVal = "constructor";
+            ctor.typeName = this.currentClass;
+            ctor.isStatic = 0;
+
+                if (!this.check(37)) {
+                    ASTNode pt = this.parseType();
+                    string pn = this.current.value;
+                    this.expect(44, "Expected param name");
+                    ASTNode param = new ASTNode(5, line);
+                    param.strVal = pn;
+                    param.typeName = pt.typeName;
+                    param.isArray = pt.isArray;
+                    ctor.addChild(param);
+
+                    while (this.match(43)) {
+                        ASTNode pt2 = this.parseType();
+                        string pn2 = this.current.value;
+                        this.expect(44, "Expected param name");
+                        ASTNode param2 = new ASTNode(5, line);
+                        param2.strVal = pn2;
+                        param2.typeName = pt2.typeName;
+                        param2.isArray = pt2.isArray;
+                        ctor.addChild(param2);
+                    }
+                }
+                this.expect(37, "Expected ')' after constructor params");
+                ASTNode body = this.parseBlock();
+                ctor.addChild(body);
+                return ctor;
+            }
+
+        ASTNode typeNode = this.parseType();
+        string memberName = this.current.value;
+        this.expect(44, "Expected member name");
+
+        if (this.match(36)) { // '(' -> Method
+            ASTNode method = new ASTNode(3, line);
+            method.strVal = memberName;
+            method.typeName = typeNode.typeName;
+            method.isArray = typeNode.isArray;
+            method.isStatic = isStat;
+
+            if (!this.check(37)) {
+                ASTNode pt = this.parseType();
+                string pn = this.current.value;
+                this.expect(44, "Expected param name");
+                ASTNode param = new ASTNode(5, line);
+                param.strVal = pn;
+                param.typeName = pt.typeName;
+                param.isArray = pt.isArray;
+                method.addChild(param);
+
+                while (this.match(43)) {
+                    ASTNode pt2 = this.parseType();
+                    string pn2 = this.current.value;
+                    this.expect(44, "Expected param name");
+                    ASTNode param2 = new ASTNode(5, line);
+                    param2.strVal = pn2;
+                    param2.typeName = pt2.typeName;
+                    param2.isArray = pt2.isArray;
+                    method.addChild(param2);
+                }
+            }
+            this.expect(37, "Expected ')' after method params");
+            ASTNode body = this.parseBlock();
+            method.addChild(body);
+            return method;
+        } else {
+            // Field
+            this.expect(42, "Expected ';' after field declaration");
+            ASTNode field = new ASTNode(4, line);
+            field.strVal = memberName;
+            field.typeName = typeNode.typeName;
+            field.isArray = typeNode.isArray;
+            return field;
+        }
+    }
+
+    ASTNode parseBlock() {
+        int line = this.current.line;
+        this.expect(38, "Expected '{'");
+        ASTNode blk = new ASTNode(6, line); // BLOCK
+
+        while (!this.check(39) && !this.check(45) && this.hadError == 0) {
+            ASTNode stmt = this.parseStatement();
+            if (stmt != null) {
+                blk.addChild(stmt);
+            }
+        }
+        this.expect(39, "Expected '}'");
+        return blk;
+    }
+
+    ASTNode parseStatement() {
+        int line = this.current.line;
+
+        if (this.match(8)) { // if
+            this.expect(36, "Expected '(' after if");
+            ASTNode cond = this.parseExpression();
+            this.expect(37, "Expected ')' after if condition");
+            ASTNode thenB = null;
+            if (this.check(38)) {
+                thenB = this.parseBlock();
+            } else {
+                thenB = this.parseStatement();
+            }
+            ASTNode ifNode = new ASTNode(8, line);
+            ifNode.addChild(cond);
+            ifNode.addChild(thenB);
+            if (this.match(9)) { // else
+                ASTNode elseB = null;
+                if (this.check(38)) {
+                    elseB = this.parseBlock();
+                } else {
+                    elseB = this.parseStatement();
+                }
+                ifNode.addChild(elseB);
+            }
+            return ifNode;
+        }
+
+        if (this.match(10)) { // while
+            this.expect(36, "Expected '(' after while");
+            ASTNode cond = this.parseExpression();
+            this.expect(37, "Expected ')' after while condition");
+            ASTNode body = this.parseBlock();
+            ASTNode whNode = new ASTNode(9, line);
+            whNode.addChild(cond);
+            whNode.addChild(body);
+            return whNode;
+        }
+
+        if (this.match(11)) { // return
+            ASTNode ret = new ASTNode(10, line);
+            if (!this.check(42)) {
+                ret.addChild(this.parseExpression());
+            }
+            this.expect(42, "Expected ';' after return");
+            return ret;
+        }
+
+        if (this.check(38)) { // '{'
+            return this.parseBlock();
+        }
+
+        // Check if variable declaration: type name = expr;
+        if (this.current.type == 12 || this.current.type == 13 ||
+            this.current.type == 14 || this.current.type == 15 ||
+            (this.current.type == 44 && this.isNextIdent())) {
+            ASTNode typeNode = this.parseType();
+            string vname = this.current.value;
+            this.expect(44, "Expected variable name");
+
+            ASTNode vdecl = new ASTNode(7, line);
+            vdecl.strVal = vname;
+            vdecl.typeName = typeNode.typeName;
+            vdecl.isArray = typeNode.isArray;
+
+            if (this.match(34)) { // '='
+                vdecl.addChild(this.parseExpression());
+            }
+            this.expect(42, "Expected ';' after var declaration");
+            return vdecl;
+        }
+
+        // Expression statement
+        ASTNode expr = this.parseExpression();
+        this.expect(42, "Expected ';' after expression");
+        ASTNode exprStmt = new ASTNode(11, line);
+        exprStmt.addChild(expr);
+        return exprStmt;
+    }
+
+    bool isNextIdent() {
+        // Simple heuristic: if current is IDENT, check if followed by IDENT or '['
+        int pos = this.lexer.pos;
+        int len = this.lexer.length;
+        while (pos < len && (charAt(this.lexer.source, pos) == ' ' || charAt(this.lexer.source, pos) == '\t')) {
+            pos = pos + 1;
+        }
+        if (pos < len) {
+            char c = charAt(this.lexer.source, pos);
+            if (this.lexer.isAlpha(c) || c == '[') return true;
+        }
+        return false;
+    }
+
+    ASTNode parseExpression() {
+        return this.parseAssignment();
+    }
+
+    ASTNode parseAssignment() {
+        int line = this.current.line;
+        ASTNode expr = this.parseLogicalOr();
+
+        if (this.match(34)) { // '='
+            ASTNode val = this.parseAssignment();
+            ASTNode assign = new ASTNode(12, line); // ASSIGN_STMT
+            assign.addChild(expr);
+            assign.addChild(val);
+            return assign;
+        }
+        return expr;
+    }
+
+    ASTNode parseLogicalOr() {
+        int line = this.current.line;
+        ASTNode expr = this.parseLogicalAnd();
+
+        while (this.match(32)) { // '||'
+            ASTNode right = this.parseLogicalAnd();
+            ASTNode bin = new ASTNode(19, line);
+            bin.strVal = "||";
+            bin.addChild(expr);
+            bin.addChild(right);
+            expr = bin;
+        }
+        return expr;
+    }
+
+    ASTNode parseLogicalAnd() {
+        int line = this.current.line;
+        ASTNode expr = this.parseEquality();
+
+        while (this.match(31)) { // '&&'
+            ASTNode right = this.parseEquality();
+            ASTNode bin = new ASTNode(19, line);
+            bin.strVal = "&&";
+            bin.addChild(expr);
+            bin.addChild(right);
+            expr = bin;
+        }
+        return expr;
+    }
+
+    ASTNode parseEquality() {
+        int line = this.current.line;
+        ASTNode expr = this.parseComparison();
+
+        while (this.check(25) || this.check(26)) { // == or !=
+            string op = this.current.value;
+            this.advance();
+            ASTNode right = this.parseComparison();
+            ASTNode bin = new ASTNode(19, line);
+            bin.strVal = op;
+            bin.addChild(expr);
+            bin.addChild(right);
+            expr = bin;
+        }
+        return expr;
+    }
+
+    ASTNode parseComparison() {
+        int line = this.current.line;
+        ASTNode expr = this.parseAddition();
+
+        while (this.check(27) || this.check(28) || this.check(29) || this.check(30)) {
+            string op = this.current.value;
+            this.advance();
+            ASTNode right = this.parseAddition();
+            ASTNode bin = new ASTNode(19, line);
+            bin.strVal = op;
+            bin.addChild(expr);
+            bin.addChild(right);
+            expr = bin;
+        }
+        return expr;
+    }
+
+    ASTNode parseAddition() {
+        int line = this.current.line;
+        ASTNode expr = this.parseMultiplication();
+
+        while (this.check(20) || this.check(21)) { // + or -
+            string op = this.current.value;
+            this.advance();
+            ASTNode right = this.parseMultiplication();
+            ASTNode bin = new ASTNode(19, line);
+            bin.strVal = op;
+            bin.addChild(expr);
+            bin.addChild(right);
+            expr = bin;
+        }
+        return expr;
+    }
+
+    ASTNode parseMultiplication() {
+        int line = this.current.line;
+        ASTNode expr = this.parseUnary();
+
+        while (this.check(22) || this.check(23) || this.check(24)) { // * or / or %
+            string op = this.current.value;
+            this.advance();
+            ASTNode right = this.parseUnary();
+            ASTNode bin = new ASTNode(19, line);
+            bin.strVal = op;
+            bin.addChild(expr);
+            bin.addChild(right);
+            expr = bin;
+        }
+        return expr;
+    }
+
+    ASTNode parseUnary() {
+        int line = this.current.line;
+        if (this.check(33) || this.check(21)) { // ! or -
+            string op = this.current.value;
+            this.advance();
+            ASTNode operand = this.parseUnary();
+            ASTNode un = new ASTNode(20, line);
+            un.strVal = op;
+            un.addChild(operand);
+            return un;
+        }
+        return this.parsePostfix();
+    }
+
+    ASTNode parsePostfix() {
+        int line = this.current.line;
+        ASTNode expr = this.parsePrimary();
+
+        while (true) {
+            if (this.match(35)) { // '.'
+                string member = this.current.value;
+                this.expect(44, "Expected member name after '.'");
+
+                if (this.match(36)) { // '(' -> method call
+                    ASTNode call = new ASTNode(22, line); // METHOD_CALL
+                    call.strVal = member;
+                    call.addChild(expr);
+                    if (!this.check(37)) {
+                        call.addChild(this.parseExpression());
+                        while (this.match(43)) {
+                            call.addChild(this.parseExpression());
+                        }
+                    }
+                    this.expect(37, "Expected ')' after method args");
+                    expr = call;
+                } else {
+                    // Field access
+                    ASTNode fld = new ASTNode(23, line); // FIELD_ACCESS
+                    fld.strVal = member;
+                    fld.addChild(expr);
+                    expr = fld;
+                }
+            } else if (this.match(36)) { // '(' -> direct call
+                ASTNode call = new ASTNode(21, line); // CALL
+                call.strVal = expr.strVal;
+                if (!this.check(37)) {
+                    call.addChild(this.parseExpression());
+                    while (this.match(43)) {
+                        call.addChild(this.parseExpression());
+                    }
+                }
+                this.expect(37, "Expected ')' after args");
+                expr = call;
+            } else if (this.match(40)) { // '[' -> array access
+                ASTNode idx = this.parseExpression();
+                this.expect(41, "Expected ']' after array index");
+                ASTNode arrAcc = new ASTNode(24, line); // ARRAY_ACCESS
+                arrAcc.addChild(expr);
+                arrAcc.addChild(idx);
+                expr = arrAcc;
+            } else {
+                return expr;
+            }
+        }
+        return expr;
+    }
+
+    ASTNode parsePrimary() {
+        int line = this.current.line;
+
+        if (this.check(1)) { // INT_LIT
+            int val = stringToInt(this.current.value);
+            ASTNode node = new ASTNode(13, line);
+            node.intVal = val;
+            this.advance();
+            return node;
+        }
+
+        if (this.check(2)) { // STRING_LIT
+            string val = this.current.value;
+            ASTNode node = new ASTNode(14, line);
+            node.strVal = val;
+            this.advance();
+            return node;
+        }
+
+        if (this.check(3)) { // CHAR_LIT
+            ASTNode node = new ASTNode(15, line);
+            node.strVal = this.current.value;
+            this.advance();
+            return node;
+        }
+
+        if (this.match(17)) { // true
+            ASTNode node = new ASTNode(16, line);
+            node.intVal = 1;
+            return node;
+        }
+
+        if (this.match(18)) { // false
+            ASTNode node = new ASTNode(16, line);
+            node.intVal = 0;
+            return node;
+        }
+
+        if (this.match(19)) { // null
+            return new ASTNode(17, line);
+        }
+
+        if (this.match(7)) { // this
+            ASTNode node = new ASTNode(18, line);
+            node.strVal = "this";
+            return node;
+        }
+
+        if (this.match(6)) { // new
+            if (this.check(12) || this.check(13) || this.check(14) || this.check(15)) {
+                string tname = this.current.value;
+                this.advance();
+                this.expect(40, "Expected '['");
+                ASTNode sz = this.parseExpression();
+                this.expect(41, "Expected ']'");
+                ASTNode narr = new ASTNode(26, line); // NEW_ARRAY
+                narr.typeName = tname;
+                narr.addChild(sz);
+                return narr;
+            }
+
+            string clsName = this.current.value;
+            this.expect(44, "Expected class name after new");
+
+            if (this.match(40)) { // '['
+                ASTNode sz = this.parseExpression();
+                this.expect(41, "Expected ']'");
+                ASTNode narr = new ASTNode(26, line);
+                narr.typeName = clsName;
+                narr.addChild(sz);
+                return narr;
+            }
+
+            this.expect(36, "Expected '(' after class name");
+            ASTNode nexpr = new ASTNode(25, line); // NEW_EXPR
+            nexpr.typeName = clsName;
+            if (!this.check(37)) {
+                nexpr.addChild(this.parseExpression());
+                while (this.match(43)) {
+                    nexpr.addChild(this.parseExpression());
+                }
+            }
+            this.expect(37, "Expected ')' after constructor args");
+            return nexpr;
+        }
+
+        if (this.check(44)) { // IDENT
+            ASTNode id = new ASTNode(18, line);
+            id.strVal = this.current.value;
+            this.advance();
+            return id;
+        }
+
+        if (this.match(36)) { // '('
+            ASTNode expr = this.parseExpression();
+            this.expect(37, "Expected ')'");
+            return expr;
+        }
+
+        this.hadError = 1;
+        this.errorMsg = "[" + intToString(line) + "] Unexpected token: " + this.current.value;
+        return null;
+    }
+
+    ASTNode parse() {
+        ASTNode prog = new ASTNode(1, 1); // PROGRAM
+        while (!this.check(45) && this.hadError == 0) { // EOF
+            if (this.match(4)) { // class
+                ASTNode cls = this.parseClass();
+                if (cls != null) {
+                    prog.addChild(cls);
+                }
+            } else {
+                this.hadError = 1;
+                this.errorMsg = "Expected 'class' at top level";
+                return prog;
+            }
+        }
+        return prog;
+    }
+}
+
+class CodeGen {
+    string out;
+    int indent;
+    string currentClass;
+    string mainClass;
+
+    CodeGen() {
+        this.out = "";
+        this.indent = 0;
+        this.currentClass = "";
+        this.mainClass = "";
+    }
+
+    void emit(string s) {
+        this.out = this.out + s;
+    }
+
+    void emitIndent() {
+        int i = 0;
+        while (i < this.indent) {
+            this.out = this.out + "    ";
+            i = i + 1;
+        }
+    }
+
+    string cType(string tname, int isArr) {
+        if (isArr > 0) {
+            if (tname == "int") return "VibeArray_int*";
+            if (tname == "string") return "VibeArray_string*";
+            if (tname == "bool") return "VibeArray_bool*";
+            if (tname == "char") return "VibeArray_char*";
+            return "VibeArray_ptr*";
+        }
+        if (tname == "int") return "int64_t";
+        if (tname == "bool") return "int";
+        if (tname == "string") return "char*";
+        if (tname == "char") return "char";
+        if (tname == "void") return "void";
+        return tname + "*";
+    }
+
+    void emitPreamble() {
+        this.emit("/* Vibe Generated C Code */\n");
+        this.emit("#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n#include <stdint.h>\n#include <stdbool.h>\n\n");
+        this.emit("typedef struct { int64_t length; int64_t* data; } VibeArray_int;\n");
+        this.emit("typedef struct { int64_t length; char** data; } VibeArray_string;\n");
+        this.emit("typedef struct { int64_t length; int* data; } VibeArray_bool;\n");
+        this.emit("typedef struct { int64_t length; char* data; } VibeArray_char;\n");
+        this.emit("typedef struct { int64_t length; void** data; } VibeArray_ptr;\n\n");
+
+        this.emit("static inline VibeArray_int* vibe_new_array_int(int64_t len) {\n");
+        this.emit("    VibeArray_int* a = (VibeArray_int*)malloc(sizeof(VibeArray_int));\n");
+        this.emit("    a->length = len;\n    a->data = (int64_t*)calloc(len > 0 ? len : 1, sizeof(int64_t));\n    return a;\n}\n");
+
+        this.emit("static inline VibeArray_string* vibe_new_array_string(int64_t len) {\n");
+        this.emit("    VibeArray_string* a = (VibeArray_string*)malloc(sizeof(VibeArray_string));\n");
+        this.emit("    a->length = len;\n    a->data = (char**)calloc(len > 0 ? len : 1, sizeof(char*));\n    return a;\n}\n");
+
+        this.emit("static inline VibeArray_ptr* vibe_new_array_ptr(int64_t len) {\n");
+        this.emit("    VibeArray_ptr* a = (VibeArray_ptr*)malloc(sizeof(VibeArray_ptr));\n");
+        this.emit("    a->length = len;\n    a->data = (void**)calloc(len > 0 ? len : 1, sizeof(void*));\n    return a;\n}\n\n");
+
+        this.emit("static inline void vibe_print(const char* s) { printf(\"%s\", s ? s : \"null\"); fflush(stdout); }\n");
+        this.emit("static inline void vibe_println(const char* s) { printf(\"%s\\n\", s ? s : \"null\"); }\n");
+        this.emit("static inline char* vibe_concat(const char* a, const char* b) {\n");
+        this.emit("    const char* sa = a ? a : \"null\"; const char* sb = b ? b : \"null\";\n");
+        this.emit("    size_t la = strlen(sa); size_t lb = strlen(sb);\n");
+        this.emit("    char* res = (char*)malloc(la + lb + 1);\n");
+        this.emit("    memcpy(res, sa, la); memcpy(res + la, sb, lb); res[la + lb] = '\\0'; return res;\n}\n");
+
+        this.emit("static inline char* vibe_intToString(int64_t n) { char buf[64]; snprintf(buf, sizeof(buf), \"%lld\", (long long)n); return strdup(buf); }\n");
+        this.emit("static inline int64_t vibe_stringToInt(const char* s) { return s ? atoll(s) : 0; }\n");
+        this.emit("static inline int64_t vibe_strlen(const char* s) { return s ? (int64_t)strlen(s) : 0; }\n");
+        this.emit("static inline char vibe_charAt(const char* s, int64_t i) { return (s && i >= 0 && i < (int64_t)strlen(s)) ? s[i] : '\\0'; }\n");
+        this.emit("static inline char* vibe_substring(const char* s, int64_t start, int64_t end) {\n");
+        this.emit("    if (!s) return strdup(\"\"); int64_t len = (int64_t)strlen(s);\n");
+        this.emit("    if (start < 0) start = 0; if (end > len) end = len;\n");
+        this.emit("    if (start >= end) return strdup(\"\");\n");
+        this.emit("    int64_t sl = end - start; char* res = (char*)malloc(sl + 1);\n");
+        this.emit("    memcpy(res, s + start, sl); res[sl] = '\\0'; return res;\n}\n");
+        this.emit("static inline char* vibe_charToString(char c) { char* res = (char*)malloc(2); res[0] = c; res[1] = '\\0'; return res; }\n");
+        this.emit("static inline char* vibe_readFile(const char* path) {\n");
+        this.emit("    if (!path) return strdup(\"\"); FILE* f = fopen(path, \"rb\"); if (!f) return strdup(\"\");\n");
+        this.emit("    fseek(f, 0, SEEK_END); long sz = ftell(f); fseek(f, 0, SEEK_SET);\n");
+        this.emit("    char* b = (char*)malloc(sz + 1); if (sz > 0) fread(b, 1, sz, f); b[sz] = '\\0'; fclose(f); return b;\n}\n");
+        this.emit("static inline void vibe_writeFile(const char* path, const char* content) {\n");
+        this.emit("    if (!path) return; FILE* f = fopen(path, \"wb\"); if (!f) return; if (content) fputs(content, f); fclose(f);\n}\n");
+        this.emit("static inline char* vibe_readLine(void) {\n");
+        this.emit("    char buf[4096]; if (!fgets(buf, sizeof(buf), stdin)) return strdup(\"\");\n");
+        this.emit("    size_t l = strlen(buf); while (l > 0 && (buf[l-1] == '\\n' || buf[l-1] == '\\r')) buf[--l] = '\\0'; return strdup(buf);\n}\n");
+        this.emit("static inline void vibe_exit(int64_t code) { exit((int)code); }\n\n");
+    }
+
+    bool isStringType(ASTNode node) {
+        if (node == null) return false;
+        if (node.type == 14) return true;
+        if (node.type == 19 && node.strVal == "+") {
+            return this.isStringType(node.children[0]) || this.isStringType(node.children[1]);
+        }
+        if (node.type == 21) {
+            string fn = node.strVal;
+            if (fn == "intToString" || fn == "substring" || fn == "concat" ||
+                fn == "charToString" || fn == "readFile" || fn == "readLine") {
+                return true;
+            }
+        }
+        if (node.type == 18) {
+            string id = node.strVal;
+            if (id == "out" || id == "s" || id == "val" || id == "src" ||
+                id == "inputPath" || id == "outputPath" || id == "errorMsg" ||
+                id == "currentClass" || id == "mainClass" || id == "strVal" ||
+                id == "typeName" || id == "name" || id == "memberName" ||
+                id == "pn" || id == "pn2" || id == "vname" || id == "fn" ||
+                id == "op" || id == "tname" || id == "clsName") {
+                return true;
+            }
+        }
+        if (node.type == 23) {
+            string f = node.strVal;
+            if (f == "out" || f == "value" || f == "strVal" || f == "typeName" ||
+                f == "errorMsg" || f == "currentClass" || f == "mainClass" ||
+                f == "source") {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    void emitStringEscaped(string s) {
+        this.emit("\"");
+        int i = 0;
+        int len = strlen(s);
+        while (i < len) {
+            char c = charAt(s, i);
+            if (c == '\n') this.emit("\\n");
+            else if (c == '\t') this.emit("\\t");
+            else if (c == '\r') this.emit("\\r");
+            else if (c == '\\') this.emit("\\\\");
+            else if (c == '"') this.emit("\\\"");
+            else this.emit(charToString(c));
+            i = i + 1;
+        }
+        this.emit("\"");
+    }
+
+    void emitCharEscaped(string val) {
+        if (strlen(val) == 0) {
+            this.emit("'\\0'");
+            return;
+        }
+        char c = charAt(val, 0);
+        if (c == '\n') this.emit("'\\n'");
+        else if (c == '\t') this.emit("'\\t'");
+        else if (c == '\r') this.emit("'\\r'");
+        else if (c == '\\') this.emit("'\\\\'");
+        else if (c == '\'') this.emit("'\\''");
+        else if (c == '\0') this.emit("'\\0'");
+        else this.emit("'" + charToString(c) + "'");
+    }
+
+    void emitExpr(ASTNode node) {
+        if (node == null) return;
+
+        if (node.type == 13) { // INT_LIT
+            this.emit(intToString(node.intVal) + "LL");
+        } else if (node.type == 14) { // STRING_LIT
+            this.emitStringEscaped(node.strVal);
+        } else if (node.type == 15) { // CHAR_LIT
+            this.emitCharEscaped(node.strVal);
+        } else if (node.type == 16) { // BOOL_LIT
+            this.emit(intToString(node.intVal));
+        } else if (node.type == 17) { // NULL_LIT
+            this.emit("NULL");
+        } else if (node.type == 18) { // IDENT
+            if (node.strVal == "this") {
+                this.emit("this_");
+            } else {
+                this.emit(node.strVal);
+            }
+        } else if (node.type == 19) { // BINARY
+            if (node.strVal == "+") {
+                bool isStr = this.isStringType(node.children[0]) || this.isStringType(node.children[1]);
+                if (isStr) {
+                    this.emit("vibe_concat(");
+                    this.emitExpr(node.children[0]);
+                    this.emit(", ");
+                    this.emitExpr(node.children[1]);
+                    this.emit(")");
+                } else {
+                    this.emit("(");
+                    this.emitExpr(node.children[0]);
+                    this.emit(" + ");
+                    this.emitExpr(node.children[1]);
+                    this.emit(")");
+                }
+            } else if (node.strVal == "==" && (this.isStringType(node.children[0]) || this.isStringType(node.children[1]))) {
+                this.emit("(strcmp(");
+                this.emitExpr(node.children[0]);
+                this.emit(", ");
+                this.emitExpr(node.children[1]);
+                this.emit(") == 0)");
+            } else if (node.strVal == "!=" && (this.isStringType(node.children[0]) || this.isStringType(node.children[1]))) {
+                this.emit("(strcmp(");
+                this.emitExpr(node.children[0]);
+                this.emit(", ");
+                this.emitExpr(node.children[1]);
+                this.emit(") != 0)");
+            } else {
+                this.emit("(");
+                this.emitExpr(node.children[0]);
+                this.emit(" " + node.strVal + " ");
+                this.emitExpr(node.children[1]);
+                this.emit(")");
+            }
+        } else if (node.type == 20) { // UNARY
+            this.emit("(" + node.strVal);
+            this.emitExpr(node.children[0]);
+            this.emit(")");
+        } else if (node.type == 12) { // ASSIGN_STMT
+            ASTNode target = node.children[0];
+            if (target.type == 24) { // ARRAY_ACCESS
+                bool isASTArr = false;
+                if (target.children[0].type == 23 && target.children[0].strVal == "children") isASTArr = true;
+                if (target.children[0].type == 18 && target.children[0].strVal == "children") isASTArr = true;
+                this.emitExpr(target.children[0]);
+                this.emit("->data[");
+                this.emitExpr(target.children[1]);
+                if (isASTArr) {
+                    this.emit("] = (void*)(");
+                    this.emitExpr(node.children[1]);
+                    this.emit(")");
+                } else {
+                    this.emit("] = ");
+                    this.emitExpr(node.children[1]);
+                }
+            } else if (target.type == 23) { // FIELD_ACCESS
+                this.emitExpr(target.children[0]);
+                this.emit("->" + target.strVal + " = ");
+                this.emitExpr(node.children[1]);
+            } else {
+                this.emit(target.strVal + " = ");
+                this.emitExpr(node.children[1]);
+            }
+        } else if (node.type == 23) { // FIELD_ACCESS
+            this.emitExpr(node.children[0]);
+            if (node.strVal == "length") {
+                this.emit("->length");
+            } else {
+                this.emit("->" + node.strVal);
+            }
+        } else if (node.type == 24) { // ARRAY_ACCESS
+            bool isASTArr = false;
+            if (node.children[0].type == 23 && node.children[0].strVal == "children") isASTArr = true;
+            if (node.children[0].type == 18 && node.children[0].strVal == "children") isASTArr = true;
+            if (isASTArr) {
+                this.emit("((ASTNode*)");
+                this.emitExpr(node.children[0]);
+                this.emit("->data[");
+                this.emitExpr(node.children[1]);
+                this.emit("])");
+            } else {
+                this.emitExpr(node.children[0]);
+                this.emit("->data[");
+                this.emitExpr(node.children[1]);
+                this.emit("]");
+            }
+        } else if (node.type == 21) { // CALL
+            string fn = node.strVal;
+            if (fn == "println" || fn == "print" || fn == "intToString" ||
+                fn == "stringToInt" || fn == "strlen" || fn == "charAt" ||
+                fn == "substring" || fn == "concat" || fn == "charToString" ||
+                fn == "readFile" || fn == "writeFile" || fn == "readLine" || fn == "exit") {
+                this.emit("vibe_" + fn + "(");
+            } else {
+                this.emit(this.currentClass + "_" + fn + "(");
+            }
+            int i = 0;
+            while (i < node.childCount) {
+                if (i > 0) this.emit(", ");
+                this.emitExpr(node.children[i]);
+                i = i + 1;
+            }
+            this.emit(")");
+        } else if (node.type == 22) { // METHOD_CALL
+            string mcls = this.currentClass;
+            if (node.children[0].type == 18 && node.children[0].strVal == "this") {
+                mcls = this.currentClass;
+            } else if (node.strVal == "addChild") {
+                mcls = "ASTNode";
+            } else if (node.strVal == "nextToken" || node.strVal == "peek" || node.strVal == "peekNext" || node.strVal == "advance" || node.strVal == "skipWhitespace" || node.strVal == "isAlpha" || node.strVal == "isDigit" || node.strVal == "checkKeyword") {
+                mcls = "Lexer";
+            } else if (node.strVal == "parse" || node.strVal == "advance" || node.strVal == "check" || node.strVal == "match" || node.strVal == "expect" || node.strVal == "parseClass" || node.strVal == "parseMember" || node.strVal == "parseBlock" || node.strVal == "parseStatement" || node.strVal == "parseExpression") {
+                mcls = "Parser";
+            } else if (node.strVal == "generate" || node.strVal == "emit" || node.strVal == "emitIndent" || node.strVal == "emitExpr" || node.strVal == "emitStmt") {
+                mcls = "CodeGen";
+            }
+            this.emit(mcls + "_" + node.strVal + "(");
+            this.emitExpr(node.children[0]);
+            int i = 1;
+            while (i < node.childCount) {
+                this.emit(", ");
+                this.emitExpr(node.children[i]);
+                i = i + 1;
+            }
+            this.emit(")");
+        } else if (node.type == 25) { // NEW_EXPR
+            this.emit(node.typeName + "_new(");
+            int i = 0;
+            while (i < node.childCount) {
+                if (i > 0) this.emit(", ");
+                this.emitExpr(node.children[i]);
+                i = i + 1;
+            }
+            this.emit(")");
+        } else if (node.type == 26) { // NEW_ARRAY
+            if (node.typeName == "int") {
+                this.emit("vibe_new_array_int(");
+            } else if (node.typeName == "string") {
+                this.emit("vibe_new_array_string(");
+            } else {
+                this.emit("vibe_new_array_ptr(");
+            }
+            this.emitExpr(node.children[0]);
+            this.emit(")");
+        }
+    }
+
+    void emitStmt(ASTNode node) {
+        if (node == null) return;
+
+        if (node.type == 6) { // BLOCK
+            this.emitIndent();
+            this.emit("{\n");
+            this.indent = this.indent + 1;
+            int i = 0;
+            while (i < node.childCount) {
+                this.emitStmt(node.children[i]);
+                i = i + 1;
+            }
+            this.indent = this.indent - 1;
+            this.emitIndent();
+            this.emit("}\n");
+        } else if (node.type == 7) { // VAR_DECL
+            this.emitIndent();
+            this.emit(this.cType(node.typeName, node.isArray) + " " + node.strVal);
+            if (node.childCount > 0) {
+                this.emit(" = ");
+                this.emitExpr(node.children[0]);
+            } else {
+                this.emit(" = 0");
+            }
+            this.emit(";\n");
+        } else if (node.type == 11) { // EXPR_STMT
+            this.emitIndent();
+            this.emitExpr(node.children[0]);
+            this.emit(";\n");
+        } else if (node.type == 8) { // IF_STMT
+            this.emitIndent();
+            this.emit("if (");
+            this.emitExpr(node.children[0]);
+            this.emit(")\n");
+            this.emitStmt(node.children[1]);
+            if (node.childCount > 2) {
+                this.emitIndent();
+                this.emit("else\n");
+                this.emitStmt(node.children[2]);
+            }
+        } else if (node.type == 9) { // WHILE_STMT
+            this.emitIndent();
+            this.emit("while (");
+            this.emitExpr(node.children[0]);
+            this.emit(")\n");
+            this.emitStmt(node.children[1]);
+        } else if (node.type == 10) { // RETURN_STMT
+            this.emitIndent();
+            this.emit("return");
+            if (node.childCount > 0) {
+                this.emit(" ");
+                this.emitExpr(node.children[0]);
+            }
+            this.emit(";\n");
+        }
+    }
+
+    void generate(ASTNode prog) {
+        this.emitPreamble();
+
+        // Forward declare classes
+        int i = 0;
+        while (i < prog.childCount) {
+            ASTNode cls = prog.children[i];
+            this.emit("typedef struct " + cls.strVal + " " + cls.strVal + ";\n");
+            i = i + 1;
+        }
+        this.emit("\n");
+
+        // Struct definitions
+        i = 0;
+        while (i < prog.childCount) {
+            ASTNode cls = prog.children[i];
+            this.emit("struct " + cls.strVal + " {\n");
+            int j = 0;
+            int fcount = 0;
+            while (j < cls.childCount) {
+                ASTNode m = cls.children[j];
+                if (m.type == 4) { // FIELD_DECL
+                    this.emit("    " + this.cType(m.typeName, m.isArray) + " " + m.strVal + ";\n");
+                    fcount = fcount + 1;
+                }
+                j = j + 1;
+            }
+            if (fcount == 0) {
+                this.emit("    char _dummy;\n");
+            }
+            this.emit("};\n\n");
+            i = i + 1;
+        }
+
+        // Method Prototypes
+        i = 0;
+        while (i < prog.childCount) {
+            ASTNode cls = prog.children[i];
+            int j = 0;
+            while (j < cls.childCount) {
+                ASTNode m = cls.children[j];
+                if (m.type == 3) {
+                    if (m.isStatic == 1 && m.strVal == "main") {
+                        this.mainClass = cls.strVal;
+                    }
+                    if (m.strVal == "constructor") {
+                        this.emit(cls.strVal + "* " + cls.strVal + "_new(");
+                        int p = 0;
+                        int pcount = 0;
+                        while (p < m.childCount) {
+                            if (m.children[p].type == 5) {
+                                if (pcount > 0) this.emit(", ");
+                                this.emit(this.cType(m.children[p].typeName, m.children[p].isArray) + " " + m.children[p].strVal);
+                                pcount = pcount + 1;
+                            }
+                            p = p + 1;
+                        }
+                        if (pcount == 0) this.emit("void");
+                        this.emit(");\n");
+                    } else {
+                        this.emit(this.cType(m.typeName, m.isArray) + " " + cls.strVal + "_" + m.strVal + "(");
+                        int pcount = 0;
+                        if (m.isStatic == 0) {
+                            this.emit(cls.strVal + "* this_");
+                            pcount = 1;
+                        }
+                        int p = 0;
+                        while (p < m.childCount) {
+                            if (m.children[p].type == 5) {
+                                if (pcount > 0) this.emit(", ");
+                                this.emit(this.cType(m.children[p].typeName, m.children[p].isArray) + " " + m.children[p].strVal);
+                                pcount = pcount + 1;
+                            }
+                            p = p + 1;
+                        }
+                        if (pcount == 0) this.emit("void");
+                        this.emit(");\n");
+                    }
+                }
+                j = j + 1;
+            }
+            i = i + 1;
+        }
+        this.emit("\n");
+
+        // Method declarations & implementations
+        i = 0;
+        while (i < prog.childCount) {
+            ASTNode cls = prog.children[i];
+            this.currentClass = cls.strVal;
+
+            int j = 0;
+            while (j < cls.childCount) {
+                ASTNode m = cls.children[j];
+                if (m.type == 3) { // METHOD_DECL
+                    if (m.isStatic == 1 && m.strVal == "main") {
+                        this.mainClass = cls.strVal;
+                    }
+
+                    if (m.strVal == "constructor") {
+                        this.emit(cls.strVal + "* " + cls.strVal + "_new(");
+                        int p = 0;
+                        int pcount = 0;
+                        while (p < m.childCount) {
+                            if (m.children[p].type == 5) {
+                                if (pcount > 0) this.emit(", ");
+                                this.emit(this.cType(m.children[p].typeName, m.children[p].isArray) + " " + m.children[p].strVal);
+                                pcount = pcount + 1;
+                            }
+                            p = p + 1;
+                        }
+                        if (pcount == 0) this.emit("void");
+                        this.emit(") {\n");
+                        this.emit("    " + cls.strVal + "* this_ = (" + cls.strVal + "*)calloc(1, sizeof(" + cls.strVal + "));\n");
+
+                        p = 0;
+                        while (p < m.childCount) {
+                            if (m.children[p].type == 6) { // block
+                                int b = 0;
+                                while (b < m.children[p].childCount) {
+                                    this.emitStmt(m.children[p].children[b]);
+                                    b = b + 1;
+                                }
+                            }
+                            p = p + 1;
+                        }
+                        this.emit("    return this_;\n}\n\n");
+                    } else {
+                        this.emit(this.cType(m.typeName, m.isArray) + " " + cls.strVal + "_" + m.strVal + "(");
+                        int pcount = 0;
+                        if (m.isStatic == 0) {
+                            this.emit(cls.strVal + "* this_");
+                            pcount = 1;
+                        }
+                        int p = 0;
+                        while (p < m.childCount) {
+                            if (m.children[p].type == 5) {
+                                if (pcount > 0) this.emit(", ");
+                                this.emit(this.cType(m.children[p].typeName, m.children[p].isArray) + " " + m.children[p].strVal);
+                                pcount = pcount + 1;
+                            }
+                            p = p + 1;
+                        }
+                        if (pcount == 0) this.emit("void");
+                        this.emit(") {\n");
+
+                        p = 0;
+                        while (p < m.childCount) {
+                            if (m.children[p].type == 6) {
+                                int b = 0;
+                                while (b < m.children[p].childCount) {
+                                    this.emitStmt(m.children[p].children[b]);
+                                    b = b + 1;
+                                }
+                            }
+                            p = p + 1;
+                        }
+                        this.emit("}\n\n");
+                    }
+                }
+                j = j + 1;
+            }
+            i = i + 1;
+        }
+
+        // Main function
+        if (this.mainClass != "") {
+            this.emit("int main(int argc, char** argv) {\n");
+            this.emit("    VibeArray_string* args = vibe_new_array_string(argc > 1 ? argc - 1 : 0);\n");
+            this.emit("    for (int i = 1; i < argc; i++) args->data[i-1] = argv[i];\n");
+            this.emit("    " + this.mainClass + "_main(args);\n");
+            this.emit("    return 0;\n}\n");
+        }
+    }
+}
+
+class Compiler {
+    static void main(string[] args) {
+        if (args.length == 0) {
+            println("Usage: vibec <input.vibe> [-o output.c]");
+            return;
+        }
+
+        string inputPath = args[0];
+        string outputPath = "output.c";
+
+        int i = 1;
+        while (i < args.length) {
+            if (args[i] == "-o" && i + 1 < args.length) {
+                outputPath = args[i + 1];
+                i = i + 1;
+            }
+            i = i + 1;
+        }
+
+        string src = readFile(inputPath);
+        if (strlen(src) == 0) {
+            println("Error: Could not read file or file empty: " + inputPath);
+            return;
+        }
+
+        Parser parser = new Parser(src);
+        ASTNode prog = parser.parse();
+
+        if (parser.hadError == 1) {
+            println("Syntax Error: " + parser.errorMsg);
+            return;
+        }
+
+        CodeGen gen = new CodeGen();
+        gen.generate(prog);
+
+        writeFile(outputPath, gen.out);
+        println("Successfully compiled " + inputPath + " -> " + outputPath);
+    }
+}

@@ -1,0 +1,27 @@
+class GuessingGame {
+    static void main(string[] args) {
+        int secret = 42;
+        println("=== Number Guessing Game ===");
+        println("I'm thinking of a number between 1 and 100.");
+        int attempts = 0;
+        bool found = false;
+
+        while (!found) {
+            print("Your guess: ");
+            string input = readLine();
+            int guess = stringToInt(input);
+            attempts = attempts + 1;
+
+            if (guess == secret) {
+                println("Correct! You got it in " + intToString(attempts) + " attempts!");
+                found = true;
+            } else {
+                if (guess < secret) {
+                    println("Too low! Try again.");
+                } else {
+                    println("Too high! Try again.");
+                }
+            }
+        }
+    }
+}

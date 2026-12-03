@@ -1,0 +1,30 @@
+class Point {
+    int x;
+    int y;
+
+    Point(int x, int y) {
+        this.x = x;
+        this.y = y;
+    }
+
+    string toString() {
+        return "(" + intToString(this.x) + ", " + intToString(this.y) + ")";
+    }
+
+    int distanceSquared(Point other) {
+        int dx = this.x - other.x;
+        int dy = this.y - other.y;
+        return dx * dx + dy * dy;
+    }
+}
+
+class ClassDemo {
+    static void main(string[] args) {
+        Point p1 = new Point(3, 4);
+        Point p2 = new Point(6, 8);
+        println("p1 = " + p1.toString());
+        println("p2 = " + p2.toString());
+        int dist = p1.distanceSquared(p2);
+        println("Distance squared = " + intToString(dist));
+    }
+}

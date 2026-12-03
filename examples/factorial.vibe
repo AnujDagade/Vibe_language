@@ -1,0 +1,18 @@
+class Factorial {
+    static void main(string[] args) {
+        println("=== Factorial Table ===");
+        int i = 0;
+        while (i <= 10) {
+            int result = fact(i);
+            println(intToString(i) + "! = " + intToString(result));
+            i = i + 1;
+        }
+    }
+
+    static int fact(int n) {
+        if (n <= 1) {
+            return 1;
+        }
+        return n * fact(n - 1);
+    }
+}

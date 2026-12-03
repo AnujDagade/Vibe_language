@@ -1,0 +1,18 @@
+class Fibonacci {
+    static void main(string[] args) {
+        println("=== Fibonacci Sequence ===");
+        int i = 0;
+        while (i < 15) {
+            int result = fib(i);
+            println("fib(" + intToString(i) + ") = " + intToString(result));
+            i = i + 1;
+        }
+    }
+
+    static int fib(int n) {
+        if (n <= 1) {
+            return n;
+        }
+        return fib(n - 1) + fib(n - 2);
+    }
+}

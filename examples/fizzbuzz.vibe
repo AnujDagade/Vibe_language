@@ -1,0 +1,21 @@
+class FizzBuzz {
+    static void main(string[] args) {
+        int i = 1;
+        while (i <= 20) {
+            if (i % 15 == 0) {
+                println("FizzBuzz");
+            } else {
+                if (i % 3 == 0) {
+                    println("Fizz");
+                } else {
+                    if (i % 5 == 0) {
+                        println("Buzz");
+                    } else {
+                        println(intToString(i));
+                    }
+                }
+            }
+            i = i + 1;
+        }
+    }
+}

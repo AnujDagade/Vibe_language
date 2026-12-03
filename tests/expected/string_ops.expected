@@ -1,0 +1,10 @@
+String: Hello, Vibe Language!
+Length: 21
+Characters:
+  [0] = H
+  [1] = e
+  [2] = l
+  [3] = l
+  [4] = o
+Substring(7,11): Vibe
+Concat: Self-Hosting

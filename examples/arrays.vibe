@@ -1,0 +1,25 @@
+class ArrayDemo {
+    static void main(string[] args) {
+        int[] numbers = new int[10];
+        int i = 0;
+        while (i < 10) {
+            numbers[i] = i * i;
+            i = i + 1;
+        }
+
+        println("Squares:");
+        i = 0;
+        while (i < numbers.length) {
+            println("  " + intToString(i) + "^2 = " + intToString(numbers[i]));
+            i = i + 1;
+        }
+
+        int sum = 0;
+        i = 0;
+        while (i < numbers.length) {
+            sum = sum + numbers[i];
+            i = i + 1;
+        }
+        println("Sum of squares = " + intToString(sum));
+    }
+}

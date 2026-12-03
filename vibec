@@ -1,0 +1,86 @@
+#!/bin/bash
+set -e
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+BOOT_COMPILER="$SCRIPT_DIR/bootstrap/vibec-boot"
+NATIVE_COMPILER="$SCRIPT_DIR/build/vibec"
+
+# Ensure bootstrap compiler is built
+if [ ! -f "$BOOT_COMPILER" ]; then
+    echo "Building Vibe bootstrap compiler..."
+    make -C "$SCRIPT_DIR/bootstrap" > /dev/null
+fi
+
+# Prefer native self-hosted compiler if built, otherwise use bootstrap compiler
+COMPILER="$BOOT_COMPILER"
+if [ -f "$NATIVE_COMPILER" ]; then
+    COMPILER="$NATIVE_COMPILER"
+fi
+
+RUN_AFTER=0
+OUTPUT_BIN=""
+KEEP_C=0
+INPUT_FILES=()
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --run)
+            RUN_AFTER=1
+            shift
+            ;;
+        --keep-c)
+            KEEP_C=1
+            shift
+            ;;
+        -o)
+            OUTPUT_BIN="$2"
+            shift 2
+            ;;
+        -h|--help)
+            echo "Vibe Compiler Driver (vibec)"
+            echo "Usage: vibec <input.vibe ...> [-o output] [--run] [--keep-c]"
+            echo ""
+            echo "Options:"
+            echo "  -o <bin>     Specify output binary name (default: derived from first input file)"
+            echo "  --run        Run the compiled binary immediately"
+            echo "  --keep-c     Keep generated C source file"
+            echo "  -h, --help   Show this help message"
+            exit 0
+            ;;
+        *)
+            INPUT_FILES+=("$1")
+            shift
+            ;;
+    esac
+done
+
+if [ ${#INPUT_FILES[@]} -eq 0 ]; then
+    echo "Error: No .vibe input files provided."
+    echo "Usage: vibec <input.vibe ...> [-o output] [--run]"
+    exit 1
+fi
+
+FIRST_FILE="${INPUT_FILES[0]}"
+BASENAME="$(basename "$FIRST_FILE" .vibe)"
+
+if [ -z "$OUTPUT_BIN" ]; then
+    OUTPUT_BIN="./$BASENAME"
+fi
+
+C_FILE="${OUTPUT_BIN}.c"
+
+# Step 1: Transpile Vibe -> C
+"$COMPILER" "${INPUT_FILES[@]}" -o "$C_FILE"
+
+# Step 2: Compile C -> Native Binary
+gcc -O2 -w "$C_FILE" -o "$OUTPUT_BIN"
+
+# Clean up C file if not requested
+if [ $KEEP_C -eq 0 ]; then
+    rm -f "$C_FILE"
+fi
+
+# Step 3: Run if requested
+if [ $RUN_AFTER -eq 1 ]; then
+    exec "$OUTPUT_BIN"
+fi
